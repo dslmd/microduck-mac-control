@@ -1,0 +1,114 @@
+# duck-bridge configuration. Secrets never go here: tokens are read from the environment.
+# Every value below is the built-in default; delete what you do not change.
+
+[limits]
+# Hard caps. Nothing above the official gamepad's full stick ([pad_drive] on the robot:
+# 0.4 m/s forward, 0.3 m/s back, 1.0 rad/s) is accepted: the bridge refuses to start.
+vx_forward_max = 0.40    # m/s
+vx_back_max = 0.30       # m/s, a magnitude
+wz_max = 1.00            # rad/s
+max_duration_s = 2.0     # every motion ends by itself; this is the longest one allowed
+min_duration_s = 0.1
+
+[defaults]
+# What a button press means. Chosen in simulation: below ~0.2 m/s a standing duck does not start.
+# A value above its cap in [limits] is used at the cap (the panel shows that number); Settings
+# refuses to save one.
+forward_vx = 0.3        # m/s
+back_vx = 0.3           # m/s, a magnitude
+turn_wz = 0.8           # rad/s
+duration_s = 1
+look_step_deg = 15
+
+[kick]
+# A standing duck will not start walking backwards, turning on the spot, or walking slowly. When a
+# command would not start the gait, the bridge first walks forward briefly, then does what was asked.
+# The kick counts against max_duration_s and never exceeds the caps above.
+enabled = true
+vx = 0.40                # m/s during the kick
+duration_s = 0.3
+min_start_vx = 0.20      # forward speed at or above which no kick is needed
+gait_memory_s = 0.4      # a new command this soon after the last one continues the same gait
+
+[head]
+yaw_limit_deg = 90.0
+pitch_up_limit_deg = 35.0
+pitch_down_limit_deg = 45.0
+hold_refresh_s = 1.0     # resend the gaze this often so the robot's idle look-around does not take it
+
+[safety]
+keepalive_hz = 30
+idle_timeout_s = 5.0     # after this long with no command the bridge only keeps the link alive: no gaze refresh, no motion
+state_stale_s = 1.0      # refuse to move when the robot's state is older than this
+refuse_when_autonomous = true
+refuse_when_picked_up = false   # off: on a stand the duck may read as picked up. Only policy "held" blocks then
+                                # (the panel shows HELD either way, and says whether walking is allowed)
+stop_closes_mouth = true
+
+[sim]
+# --target sim
+state_dir = "~/.cache/duck-sim"
+duck = "duck-a"
+camera = "raw"           # "raw": the body server's frame port; "http": mediad's /frame; "none"
+camera_port = 7901
+frame_url = "http://127.0.0.1:8080/frame"
+
+[robot]
+# --target <ip>
+backend = "udp-pad"      # the WebRTC backend is not built yet
+udp_port = 4210
+
+[udp_pad]
+# The robot's own [pad_drive] stick ranges, copied here. These are not caps (caps are in [limits]).
+# The bridge refuses values below the official ones: a smaller range would mean a bigger stick.
+# The robot must not be in roller mode: there it uses wider ranges (0.6 m/s) the bridge cannot see.
+vx_max = 0.40
+vx_min = -0.30
+vyaw_max = 1.00
+vyaw_min = -1.00
+deadzone = 0.10
+sender_sounds = true     # the robot opens its mouth but does not quack
+allow_bumpers = false    # LB/RB become kicks in soccer mode; turn on only when soccer mode is off
+[udp_pad.bindings]       # the robot's [pad] bindings: which button does which skill
+sit_toggle = "a"
+ground_pick = "b"
+excited = "y"
+yes = "lb"
+no = "rb"
+
+[panel]                  # the web page for screen-driven models; always on this machine only
+host = "127.0.0.1"
+port = 8765
+stop_hotkey = "<ctrl>+<alt>+<cmd>+s"   # works in any window (pynput syntax); "" turns it off
+
+[app]                    # used when duck-bridge is started without --target (the Mac app does this)
+target = "sim"           # sim, fake, or the robot's IP address
+# Settings writes a new address here only once it has connected. When the app starts and this one
+# cannot be reached, it comes up on the fake robot and says so at the top of the panel.
+
+[mcp]
+# Tools for Muse and any other MCP client: http://127.0.0.1:8766/mcp, streamable HTTP.
+# The token is read from the environment (DUCK_BRIDGE_MCP_TOKEN). With none set and public = false,
+# a new one is made at each start of the app (it stays the same when MCP is switched off and on) and
+# shown under Settings. A token from the environment is never shown there.
+enabled = false
+host = "127.0.0.1"      # loopback only; a tunnel connects to this address too
+port = 8766
+# Set true when a tunnel (Cloudflare Tunnel, Tailscale Funnel) points at this port. The server then
+# refuses to start without DUCK_BRIDGE_MCP_TOKEN, and every move is held to the lower caps below.
+# With public = false, anything that arrives through a tunnel is refused.
+public = false
+public_vx_forward_max = 0.20   # each is also held to three quarters of the matching [limits] value
+public_vx_back_max = 0.15
+public_wz_max = 0.60
+public_max_duration_s = 1.0
+
+[muse]
+# Meta's Model API. The key is read from the environment (MODEL_API_KEY), never from this file.
+base_url = "https://api.meta.ai/v1"   # https, or http only to 127.0.0.1, ::1 or localhost
+model = "muse-spark-1.3"       # or muse-ember-1.1, …
+max_turns = 30                 # tool-calling rounds per instruction, then it stops by itself
+send_frames = true             # give the model the camera picture after each action
+voice_url = "wss://api.meta.ai/v1/voice/realtime"   # wss, or ws only to 127.0.0.1, ::1 or localhost
+voice_model = "muse-realtime-voice-1.0"
+voice = "jade"

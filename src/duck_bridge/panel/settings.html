@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duck Bridge · Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --u: min(1vh, 0.625vw); --bg: #141416; --card: #1e1e21; --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16);
+    --text: #f5f5f7; --dim: #a4a4ad; --faint: #6e6e78; --yellow: #ffd60a; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --blue: #0a84ff;
+    --gap: calc(var(--u) * 1.5); --r: calc(var(--u) * 2); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif;
+    font-size: calc(var(--u) * 1.85); font-weight: 500; -webkit-font-smoothing: antialiased; cursor: default; display: grid; grid-template-rows: calc(var(--u) * 6.2) 1fr; }
+  #bar { display: flex; align-items: center; gap: calc(var(--u) * 1.1); padding: 0 var(--gap); border-bottom: 1px solid var(--line); background: #1a1a1d; }
+  #bar h1 { font-size: calc(var(--u) * 2.15); font-weight: 650; letter-spacing: -.01em; margin: 0 calc(var(--u) * 1); }
+  #bar .grow { flex: 1; }
+  .chip { display: flex; align-items: center; gap: calc(var(--u) * .75); height: calc(var(--u) * 3.5); padding: 0 calc(var(--u) * 1.3); border-radius: calc(var(--u) * 1);
+    background: rgba(255,255,255,.06); white-space: nowrap; font-size: calc(var(--u) * 1.7); color: var(--dim); text-decoration: none; }
+  .chip b { color: var(--text); font-weight: 600; }
+  #back { color: var(--text); background: rgba(255,255,255,.1); font-weight: 600; }
+  #stop { height: calc(var(--u) * 4.2); padding: 0 calc(var(--u) * 2); border-radius: calc(var(--u) * 1); background: #e5281c; border: 1px solid #ff8a82; color: #fff; font: inherit; font-weight: 800; letter-spacing: .05em;
+    display: flex; align-items: center; gap: calc(var(--u) * 1); }
+  #stop kbd { font: inherit; font-size: calc(var(--u) * 1.4); font-weight: 700; background: #fff; color: #1a1a1d; border-radius: calc(var(--u) * .6); padding: calc(var(--u) * .2) calc(var(--u) * .7); letter-spacing: 0; }
+  #stop.hit { background: #fff; color: var(--red); }
+  #note { font-size: calc(var(--u) * 1.75); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; padding: 0 calc(var(--u) * 1.3);
+    height: calc(var(--u) * 3.5); line-height: calc(var(--u) * 3.5); border-radius: calc(var(--u) * 1); }
+  #note:empty { display: none; } #note.hint { background: rgba(255,214,10,.14); color: var(--yellow); } #note.down { background: rgba(255,69,58,.18); color: #ff8a82; }
+  #robot.down { color: #ff8a82; }
+  body.down #main { opacity: .45; }
+
+  /* one fixed screen: the columns fill the height and the Muse log takes what is left */
+  #main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); padding: var(--gap); min-height: 0; overflow: hidden; }
+  .col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: calc(var(--u) * 1.4) calc(var(--u) * 2); min-width: 0; flex: none; }
+  .card.fill { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .card > :last-child { margin-bottom: 0; }
+  h2 { font-size: calc(var(--u) * 2.1); font-weight: 650; display: flex; align-items: center; gap: calc(var(--u) * 1); margin-bottom: calc(var(--u) * .5); }
+  h2 .state { margin-left: auto; font-size: calc(var(--u) * 1.6); font-weight: 600; padding: calc(var(--u) * .35) calc(var(--u) * 1); border-radius: calc(var(--u) * .8); background: rgba(255,255,255,.07); color: var(--dim); }
+  h2 .state.on { background: rgba(48,209,88,.16); color: var(--green); } h2 .state.bad { background: rgba(255,69,58,.16); color: #ff8a82; } h2 .state.warn { background: rgba(255,159,10,.16); color: var(--orange); }
+  p { color: var(--dim); font-size: calc(var(--u) * 1.65); line-height: 1.4; margin-bottom: calc(var(--u) * 1.2); }
+  p.msg { color: #d8d8de; margin: calc(var(--u) * 1) 0 0; } p.msg:empty { display: none; } .btns p.msg { margin: 0 0 0 calc(var(--u) * .6); flex: 1; min-width: 0; } p.msg.fail { color: #ff8a82; } p.msg.good { color: var(--green); }
+  code { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: .95em; color: var(--text); background: rgba(255,255,255,.07); padding: .1em .4em; border-radius: .35em; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+  .keys .line { min-height: calc(var(--u) * 4.4); } .keys .line kbd { display: inline-block; flex: none; text-align: center; } .keys .line > kbd:first-child { width: calc(var(--u) * 15); }
+  .speeds .line { flex: 1; }   /* the speed rows share the height the left column has spare */
+  kbd.cap { font-family: inherit; font-size: calc(var(--u) * 1.75); font-weight: 700; color: var(--text); background: #3a3a40; border: 1px solid #55555c; border-bottom-width: 2px; border-radius: calc(var(--u) * .7); padding: calc(var(--u) * .35) calc(var(--u) * 1); letter-spacing: .08em; white-space: nowrap; }
+  .line { display: flex; align-items: center; gap: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) 0; border-top: 1px solid var(--line); min-height: calc(var(--u) * 4.9); }
+  .line > label { flex: 1; min-width: 0; } .line > label small { display: block; color: var(--dim); font-size: calc(var(--u) * 1.5); margin-top: calc(var(--u) * .2); }
+  input[type=text], input[type=number], textarea { font: inherit; font-size: calc(var(--u) * 1.8); color: var(--text); background: #0f0f11; border: 1px solid var(--line2); border-radius: calc(var(--u) * .9);
+    padding: calc(var(--u) * .8) calc(var(--u) * 1.1); outline: none; min-width: 0; }
+  input:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 calc(var(--u) * .35) rgba(10,132,255,.3); }
+  input[type=number] { width: calc(var(--u) * 11); text-align: right; } input.over { border-color: var(--red); } input.wide { width: calc(var(--u) * 26); }
+  textarea { width: 100%; height: calc(var(--u) * 9); resize: none; line-height: 1.35; margin-top: calc(var(--u) * .4); }
+  .unit { color: var(--dim); font-size: calc(var(--u) * 1.55); width: calc(var(--u) * 14.5); white-space: nowrap; } .unit.over { color: #ff8a82; font-weight: 650; }
+  button.act { font: inherit; font-size: calc(var(--u) * 1.75); font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: calc(var(--u) * .9); height: calc(var(--u) * 4); padding: 0 calc(var(--u) * 1.8); white-space: nowrap; }
+  button.act.plain { background: #45454c; } button.act.danger { background: #c9271d; }
+  button.act:disabled { background: transparent; border: 1px dashed rgba(255,255,255,.18); color: #63636b; }
+  .seg { display: flex; background: #0f0f11; border: 1px solid var(--line2); border-radius: calc(var(--u) * 1); padding: calc(var(--u) * .3); gap: calc(var(--u) * .3); }
+  .seg button { font: inherit; font-size: calc(var(--u) * 1.7); font-weight: 600; color: var(--dim); background: transparent; border: 0; border-radius: calc(var(--u) * .75); height: calc(var(--u) * 3.6); padding: 0 calc(var(--u) * 1.5); white-space: nowrap; }
+  .seg button.sel { background: #45454c; color: #fff; }
+  .switch { width: calc(var(--u) * 6.4); height: calc(var(--u) * 3.8); border-radius: calc(var(--u) * 1.9); background: #45454c; border: 0; position: relative; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .switch::after { content: ""; position: absolute; top: calc(var(--u) * .35); left: calc(var(--u) * .35); width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .switch.on { background: var(--blue); } .switch.on::after { left: calc(var(--u) * 2.95); }
+  .switch:disabled { opacity: .4; }
+  .btns { display: flex; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 1.2); align-items: center; }
+  #log { margin-top: calc(var(--u) * 1.2); background: #0f0f11; border: 1px solid var(--line); border-radius: calc(var(--u) * 1); flex: 1; min-height: calc(var(--u) * 6); overflow: auto; padding: calc(var(--u) * .8) calc(var(--u) * 1.1);
+    font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: calc(var(--u) * 1.5); line-height: 1.45; color: #d8d8de; user-select: text; -webkit-user-select: text; }
+  #log div { white-space: pre-wrap; word-break: break-word; } #log .tool { color: #9ecbff; } #log .error { color: #ff8a82; } #log .note { color: var(--dim); } #log .empty { color: var(--faint); }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <a class="chip" id="back" href="/">‹ Controls</a>
+    <h1>Settings</h1>
+    <div class="chip" id="saved">Saved in <b id="file">duck-bridge.toml</b></div>
+    <div id="note"></div>
+    <div class="grow"></div>
+    <div class="chip">Robot <b id="robot">…</b></div>
+    <button id="stop">STOP <kbd>ESC</kbd></button>
+  </div>
+
+  <div id="main">
+    <div class="col">
+      <div class="card">
+        <h2>Connection <span class="state" id="conn-state">…</span></h2>
+        <p>Which duck this app drives. Changing it stops the robot, then connects to the new one.</p>
+        <div class="line"><label>Target</label>
+          <div class="seg" id="target-seg"><button data-v="sim">Simulator</button><button data-v="fake">Practice (no robot)</button><button data-v="ip">Robot</button></div></div>
+        <div class="line" id="ip-line"><label>Robot's IP address<small>shown on the robot's own screen or in your router</small></label><input class="wide" id="ip" type="text" placeholder="192.168.1.50" autocomplete="off" spellcheck="false"></div>
+        <div class="btns"><button class="act" id="connect">Connect</button><p class="msg" id="conn-msg"></p></div>
+        <p class="msg fail" id="conn-notice"></p>
+      </div>
+
+      <div class="card fill speeds">
+        <h2>Button speeds</h2>
+        <p>What one press of a walk or head button does. A value above the limit beside it is refused.</p>
+        <div class="line"><label>Forward</label><input type="number" id="forward_vx" step="0.05" min="0.05"><span class="unit" id="cap-forward_vx"></span></div>
+        <div class="line"><label>Back</label><input type="number" id="back_vx" step="0.05" min="0.05"><span class="unit" id="cap-back_vx"></span></div>
+        <div class="line"><label>Turn</label><input type="number" id="turn_wz" step="0.1" min="0.1"><span class="unit" id="cap-turn_wz"></span></div>
+        <div class="line"><label>Each move lasts</label><input type="number" id="duration_s" step="0.1" min="0.1"><span class="unit" id="cap-duration_s"></span></div>
+        <div class="line"><label>Head step</label><input type="number" id="look_step_deg" step="5" min="1"><span class="unit">° per press</span></div>
+        <div class="btns"><button class="act" id="save-speeds">Save</button><p class="msg" id="speed-msg"></p></div>
+      </div>
+
+      <div class="card keys">
+        <h2>Keys <span class="state" id="hot-state">…</span></h2>
+        <div class="line"><kbd class="cap" id="hot-cap">…</kbd><label id="hot-text">stops the robot from any app</label></div>
+        <div class="line"><kbd class="cap">ESC · SPACE</kbd><label>stop the robot<small>while typing in a field: ESC</small></label><kbd class="cap">⌫ BACKSPACE</kbd><label>back to Controls</label></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h2>MCP server <span class="state" id="mcp-state">off</span></h2>
+        <p>Lets Muse, or any other MCP client, call the robot's tools. It listens on this Mac only and always asks for a token.</p>
+        <div class="line"><label>Run the MCP server</label><button class="switch" id="mcp_enabled"></button></div>
+        <div class="line"><label>Reached through a tunnel<small id="pub-note">needs <code>DUCK_BRIDGE_MCP_TOKEN</code>; walking is held to lower limits</small></label><button class="switch" id="mcp_public"></button></div>
+        <div class="line"><label>Address</label><code id="mcp-url">—</code></div>
+        <div class="line"><label>Token<small id="token-src"></small></label><code id="token">hidden</code><button class="act plain" id="show-token">Show</button></div>
+        <p class="msg" id="mcp-msg"></p>
+      </div>
+
+      <div class="card fill">
+        <h2>Muse <span class="state" id="muse-state">…</span></h2>
+        <p>Give Muse an instruction and it drives the duck with the same tools. STOP ends it. The key is read from <code>MODEL_API_KEY</code> when the app starts.</p>
+        <div class="line"><label>Model</label><input class="wide" id="muse_model" type="text" autocomplete="off" spellcheck="false"><button class="act plain" id="save-model">Save</button></div>
+        <div class="line"><label>Show Muse the camera<small>sends a picture after each action</small></label><button class="switch" id="muse_send_frames"></button></div>
+        <textarea id="instruction" placeholder="Walk forward until you are close to the yellow ball, then nod."></textarea>
+        <div class="btns"><button class="act" id="muse-start">Start</button><button class="act danger" id="muse-stop">Stop Muse</button>
+          <span style="flex:1"></span><button class="act plain" id="voice-toggle">Start voice</button></div>
+        <p class="msg" id="muse-msg"></p>
+        <div id="log"><div class="empty">Nothing yet.</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const FETCH_MS = 1500, TOKEN_SHOW_MS = 20000, NOTE_MS = 6000;
+let app = null, state = null, target = null, touched = new Set(), logSig = "";
+
+async function ask(path, options, ms) {
+  const stopper = new AbortController(), timer = ms ? setTimeout(() => stopper.abort(), ms) : 0;
+  try { return await fetch(path, Object.assign({ signal: stopper.signal }, options || {})); }
+  finally { clearTimeout(timer); }
+}
+async function get(path) { const r = await ask(path, null, FETCH_MS); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function post(path, body, ms) {
+  try {
+    const r = await ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }, ms);
+    return r.ok ? await r.json() : { ok: false, message: "refused by the bridge (" + r.status + ")", failed: true };
+  } catch (e) { return { ok: false, message: "the bridge is not answering", failed: true }; }
+}
+function say(id, answer) { const el = $(id); el.textContent = answer.message || ""; el.className = "msg " + (answer.ok ? "good" : "fail"); }
+let stopSeq = 0, stopFailed = false;
+async function stop() {
+  const b = $("stop"); b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 180);
+  const mine = ++stopSeq;
+  for (let i = 0; i < 3; i++) {   // a short wait and two more tries: a STOP that hangs must show quickly
+    const answer = await post("/api/stop", {}, 600);
+    if (mine !== stopSeq) return;
+    if (answer && answer.accepted) { if (stopFailed) { stopFailed = false; note(""); } return; }
+  }
+  stopFailed = true; clearTimeout(noteTimer);
+  note("STOP NOT DELIVERED · use the global stop key or switch the robot off", "down");
+}
+$("stop").addEventListener("click", stop);
+
+// a line in the top bar: a hint after a stray key, or that the bridge is not answering
+let noteTimer = 0, down = false;
+function note(text, cls) { const n = $("note"); n.textContent = text; n.className = cls || ""; $("saved").style.display = text ? "none" : ""; }
+function hint() {
+  if (down) return;
+  note("This is Settings. Back to Controls: press Backspace or click ‹ Controls", "hint");
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => { if (!down) note(""); }, NOTE_MS);
+}
+const ENTER_PRESSES = { ip: "connect", forward_vx: "save-speeds", back_vx: "save-speeds", turn_wz: "save-speeds", duration_s: "save-speeds", look_step_deg: "save-speeds", muse_model: "save-model" };
+window.addEventListener("keydown", (e) => {
+  const el = document.activeElement, field = ["INPUT", "TEXTAREA"].includes(el.tagName);
+  if (e.key === "Escape" || (e.key === " " && !field)) { e.preventDefault(); if (field) el.blur(); if (!e.repeat) stop(); return; }
+  if (field) { if (e.key === "Enter" && ENTER_PRESSES[el.id]) { e.preventDefault(); el.blur(); $(ENTER_PRESSES[el.id]).click(); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;   // leave the Mac's own shortcuts alone
+  if (e.key === "Backspace") { e.preventDefault(); location.href = "/"; return; }
+  // Enter must not press the last clicked control again; letters and arrows are Controls keys
+  if (e.key === "Enter" || e.key.length === 1 || e.key.startsWith("Arrow")) { e.preventDefault(); hint(); }
+});
+// a clicked control gives the focus back, so Enter or Space cannot press it again
+document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => b.blur()));
+
+// only the keys this change saved stop being "typed but not saved"
+async function apply(changes, where, keys) { const answer = await post("/api/settings", changes); say(where, answer); (keys || []).forEach((k) => touched.delete(k)); await refresh(); return answer; }
+
+// connection
+function pickTarget(v) { target = v; document.querySelectorAll("#target-seg button").forEach((b) => b.classList.toggle("sel", b.dataset.v === v)); $("ip-line").style.display = v === "ip" ? "flex" : "none"; }
+document.querySelectorAll("#target-seg button").forEach((b) => b.addEventListener("click", () => { touched.add("target"); pickTarget(b.dataset.v); }));
+$("ip").addEventListener("input", () => touched.add("target"));
+$("connect").addEventListener("click", async () => {
+  $("connect").disabled = true; $("conn-msg").textContent = "Connecting…"; $("conn-msg").className = "msg";
+  await apply({ target: target === "ip" ? $("ip").value.trim() : target }, "conn-msg", ["target"]);
+  $("connect").disabled = false;
+});
+// speeds, each with the hard limit shown beside it
+const SPEEDS = ["forward_vx", "back_vx", "turn_wz", "duration_s", "look_step_deg"];
+const CAPS = { forward_vx: ["vx_forward_max", "m/s"], back_vx: ["vx_back_max", "m/s"], turn_wz: ["wz_max", "rad/s"], duration_s: ["max_duration_s", "s"] };
+const NAMES = { forward_vx: "Forward", back_vx: "Back", turn_wz: "Turn", duration_s: "Each move lasts", look_step_deg: "Head step" };
+function capOf(k) { return app && CAPS[k] ? app.limits[CAPS[k][0]] : null; }
+function showCap(k) {
+  if (!CAPS[k] || !app) return;
+  const cap = capOf(k), v = parseFloat($(k).value), over = isFinite(v) && v > cap;
+  $("cap-" + k).textContent = (over ? "too high" : CAPS[k][1]) + " · limit " + cap;
+  $("cap-" + k).classList.toggle("over", over); $(k).classList.toggle("over", over);
+}
+SPEEDS.forEach((k) => $(k).addEventListener("input", () => { touched.add(k); showCap(k); }));
+$("save-speeds").addEventListener("click", () => {
+  const changes = {};
+  for (const k of SPEEDS) {
+    const v = parseFloat($(k).value);
+    if (!isFinite(v) || v <= 0) return say("speed-msg", { ok: false, message: NAMES[k] + " needs a number above 0." });
+    if (capOf(k) !== null && v > capOf(k)) return say("speed-msg", { ok: false, message: NAMES[k] + " " + v + " is above its limit " + capOf(k) + " " + CAPS[k][1] + "." });
+    changes[k] = v;
+  }
+  apply(changes, "speed-msg", SPEEDS);
+});
+// switches
+for (const k of ["mcp_enabled", "mcp_public", "muse_send_frames"]) $(k).addEventListener("click", () => apply({ [k]: !$(k).classList.contains("on") }, k.startsWith("mcp") ? "mcp-msg" : "muse-msg"));
+$("muse_model").addEventListener("input", () => touched.add("muse_model"));
+$("save-model").addEventListener("click", () => apply({ muse_model: $("muse_model").value.trim() }, "muse-msg", ["muse_model"]));
+// the token is shown for a short while only, and hidden as soon as the server changes
+let tokenTimer = 0, tokenSig = null;
+function mcpSig() { const m = app ? app.mcp : {}; return [m.running, m.public, m.token_source].join("|"); }
+function hideToken() { clearTimeout(tokenTimer); tokenSig = null; $("token").textContent = "hidden"; $("show-token").textContent = "Show"; }
+$("show-token").addEventListener("click", async () => {
+  if (tokenSig !== null) return hideToken();
+  const answer = await post("/api/mcp-token", {}, FETCH_MS);
+  if (answer.failed) return say("mcp-msg", { ok: false, message: "Could not ask the bridge for the token: " + answer.message + "." });
+  if (typeof answer.token !== "string" || !answer.token) return say("mcp-msg", { ok: answer.ok !== false && !!answer.message, message: answer.message || "No token to show: the MCP server is off." });
+  $("token").textContent = answer.token; $("show-token").textContent = "Hide"; tokenSig = mcpSig();
+  if (answer.message) say("mcp-msg", { ok: true, message: answer.message });
+  clearTimeout(tokenTimer); tokenTimer = setTimeout(hideToken, TOKEN_SHOW_MS);
+});
+// muse
+$("muse-start").addEventListener("click", async () => say("muse-msg", await post("/api/brain", { which: "muse", action: "start", instruction: $("instruction").value.trim() })));
+$("muse-stop").addEventListener("click", async () => { stop(); say("muse-msg", { ok: true, message: "Stopped." }); });
+$("voice-toggle").addEventListener("click", async () => say("muse-msg", await post("/api/brain", { which: "voice", action: app && app.voice.running ? "stop" : "start" })));
+
+function setField(id, value) { if (!touched.has(id) && document.activeElement !== $(id)) $(id).value = value; }
+function badge(id, text, cls) { $(id).textContent = text; $(id).className = "state " + (cls || ""); }
+// "<ctrl>+<alt>+<cmd>+s" -> "⌃⌥⌘S", as the Mac writes it
+function keycap(combo) { return combo.replace(/[<>]/g, "").split("+").map((k) => ({ ctrl: "⌃", alt: "⌥", option: "⌥", cmd: "⌘", shift: "⇧", space: " Space" }[k] || k.toUpperCase())).join(""); }
+
+async function refresh() {
+  try { [app, state] = await Promise.all([get("/api/app"), get("/api/state")]); }
+  catch (e) {
+    down = true; document.body.classList.add("down"); clearTimeout(noteTimer);
+    $("robot").textContent = "no bridge"; $("robot").classList.add("down");
+    note("The bridge is not answering. What you see here may be out of date.", "down");
+    return;
+  }
+  if (down) { down = false; document.body.classList.remove("down"); $("robot").classList.remove("down"); note(""); }
+  $("file").textContent = app.config_file.split("/").pop();
+  $("robot").textContent = state.status;
+  badge("conn-state", state.connected ? "connected to " + app.target : "not connected (" + app.target + ")", state.connected ? "on" : "bad");
+  $("conn-notice").textContent = state.panel.notice_detail || "";
+  if (!touched.has("target")) { const isIp = !["sim", "fake"].includes(app.target); pickTarget(isIp ? "ip" : app.target); if (isIp) setField("ip", app.target); }
+  for (const k of SPEEDS) { setField(k, app.defaults[k]); showCap(k); }
+  const hot = state.panel;
+  badge("hot-state", hot.hotkey_on ? "global key on" : "global key off", hot.hotkey_on ? "on" : "warn");
+  $("hot-cap").textContent = keycap(hot.hotkey);
+  $("hot-text").innerHTML = hot.hotkey_on
+    ? "stops the robot from any app<small>set under <code>[panel] stop_hotkey</code> in the config file</small>"
+    : "not working · ESC, SPACE and the STOP button still work<small>" + esc(hot.hotkey_problem || "not started") + "</small>";
+  const m = app.mcp;
+  if (tokenSig !== null && tokenSig !== mcpSig()) hideToken();
+  $("mcp_enabled").classList.toggle("on", m.enabled); $("mcp_public").classList.toggle("on", m.public);
+  badge("mcp-state", m.problem ? "not running" : m.running ? (m.public ? "on · public limits" : "on · this Mac only") : "off", m.problem ? "bad" : m.running ? (m.public ? "warn" : "on") : "");
+  $("mcp-url").textContent = m.running ? m.url : "http://127.0.0.1:" + m.port + "/mcp";
+  $("token-src").textContent = !m.running ? "" : m.token_source === "env" ? "from DUCK_BRIDGE_MCP_TOKEN" : "temporary: new each time the app starts";
+  $("pub-note").innerHTML = "needs <code>DUCK_BRIDGE_MCP_TOKEN</code>" + (m.token_set ? " (set)" : " (not set)") + " · walking held to " + app.public_limits.vx_forward_max + " m/s, " + app.public_limits.wz_max + " rad/s, " + app.public_limits.max_duration_s + " s";
+  if (m.problem && !$("mcp-msg").textContent) say("mcp-msg", { ok: false, message: m.problem });
+  if (m.running && m.hold_s > 0) say("mcp-msg", { ok: false, message: "Paused for " + Math.ceil(m.hold_s) + " s after STOP." });
+  const mu = app.muse, driving = mu.running || app.voice.running;
+  badge("muse-state", !mu.key_present ? "no key" : mu.running ? "driving · turn " + (mu.turn || 0) + " of " + mu.max_turns : app.voice.running ? "voice session" : "ready", !mu.key_present ? "warn" : driving ? "on" : "");
+  setField("muse_model", mu.model); $("muse_send_frames").classList.toggle("on", mu.send_frames);
+  $("muse-start").disabled = driving || !mu.key_present; $("muse-stop").disabled = !driving;
+  $("voice-toggle").textContent = app.voice.running ? "Stop voice" : "Start voice"; $("voice-toggle").disabled = !mu.key_present || mu.running;
+  const problem = mu.problem || app.voice.problem;
+  if (problem && !driving) say("muse-msg", { ok: false, message: problem });
+  const entries = mu.log || [], sig = JSON.stringify(entries.slice(-1)) + entries.length;
+  if (sig !== logSig) {
+    logSig = sig; const log = $("log");
+    log.innerHTML = entries.length ? entries.map((e) => '<div class="' + esc(e.kind) + '">' + esc(e.text) + "</div>").join("") : '<div class="empty">Nothing yet.</div>';
+    log.scrollTop = log.scrollHeight;
+  }
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+// one refresh at a time: the next starts 700 ms after the last one ended
+async function tick() { try { await refresh(); } finally { setTimeout(tick, 700); } }
+tick();
+</script>
+</body>
+</html>

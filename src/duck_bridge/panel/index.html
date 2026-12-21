@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duck Bridge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* One window, nothing scrolls, nothing appears on hover, nothing pops up.
+     Every size hangs off --u, so the layout is the same picture at any window size. */
+  :root {
+    --u: min(1vh, 0.625vw);
+    --bg: #141416; --card: #1e1e21; --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16);
+    --text: #f5f5f7; --dim: #a4a4ad; --faint: #6e6e78;
+    --yellow: #ffd60a; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --blue: #0a84ff; --purple: #bf5af2; --teal: #40c8e0;
+    --gap: calc(var(--u) * 1.5); --r: calc(var(--u) * 2); --rk: calc(var(--u) * 1.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; }
+  body { background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif;
+    font-size: calc(var(--u) * 1.9); font-weight: 500; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default;
+    display: grid; grid-template-rows: calc(var(--u) * 6.2) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+
+  /* ── toolbar ── */
+  #bar { min-width: 0; overflow: hidden; display: flex; align-items: center; gap: calc(var(--u) * 1.1); padding: 0 var(--gap); border-bottom: 1px solid var(--line); background: #1a1a1d; }
+  #brand { display: flex; align-items: center; gap: calc(var(--u) * 1.1); font-size: calc(var(--u) * 2.15); font-weight: 650; letter-spacing: -.01em; margin-right: calc(var(--u) * .6); white-space: nowrap; }
+  #brand img { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); display: block; }
+  #bar .grow { flex: 1; }
+  .chip { display: flex; align-items: center; gap: calc(var(--u) * .75); height: calc(var(--u) * 3.5); padding: 0 calc(var(--u) * 1.3);
+    border-radius: calc(var(--u) * 1); background: rgba(255,255,255,.06); white-space: nowrap;
+    font-size: calc(var(--u) * 1.7); color: var(--dim); flex: none; text-decoration: none; }
+  .chip b { color: var(--text); font-weight: 600; }
+  .chip.warn { background: rgba(255,159,10,.14); color: var(--orange); flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .chip.warn b { color: var(--orange); }
+  .chip.warn span { overflow: hidden; text-overflow: ellipsis; }
+  .chip.live { background: rgba(48,209,88,.14); color: var(--green); } .chip.live b { color: var(--green); }
+  .chip.alert { background: rgba(255,69,58,.16); color: #ff8a82; } .chip.alert b { color: #ff8a82; }
+  .chip.unknown b { color: var(--faint); }
+  .chip.gone { display: none; }
+  .chip .dot { width: calc(var(--u) * .95); height: calc(var(--u) * .95); border-radius: 50%; background: currentColor; flex: none; }
+  /* The global stop key is drawn as a key cap, in the Mac's own glyphs. */
+  #hotkey.cap { font-family: inherit; letter-spacing: .1em; background: rgba(255,255,255,.14); color: var(--text); padding: calc(var(--u) * .25) calc(var(--u) * .7);
+    border-radius: calc(var(--u) * .5); box-shadow: inset 0 -1px 0 rgba(0,0,0,.35); }
+  #gear { color: var(--text); background: rgba(255,255,255,.1); }
+  #gear svg { width: calc(var(--u) * 1.9); height: calc(var(--u) * 1.9); }
+  #battbar { width: calc(var(--u) * 3); height: calc(var(--u) * 1.45); border: 1.5px solid var(--dim); border-radius: calc(var(--u) * .45); padding: 1.5px; position: relative; margin-right: calc(var(--u) * .45); }
+  #battbar::after { content: ""; position: absolute; right: calc(var(--u) * -.55); top: 28%; width: calc(var(--u) * .3); height: 44%; background: var(--dim); border-radius: 0 2px 2px 0; }
+  #battfill { height: 100%; width: 0; background: var(--green); border-radius: calc(var(--u) * .2); }
+
+  /* ── main ── */
+  #main { display: grid; grid-template-columns: auto 1fr; gap: var(--gap); padding: var(--gap); min-height: 0; }
+  #cam { position: relative; height: 100%; aspect-ratio: 9 / 16; max-width: 38vw; border-radius: var(--r); overflow: hidden; background: #000; border: 1px solid var(--line2); }
+  #cam canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
+  #camlabel { position: absolute; left: calc(var(--u) * 1.2); bottom: calc(var(--u) * 1.2); display: flex; align-items: center; gap: calc(var(--u) * .9);
+    padding: calc(var(--u) * .7) calc(var(--u) * 1.3); border-radius: calc(var(--u) * 1); background: rgba(16,16,18,.82);
+    font-size: calc(var(--u) * 1.75); font-weight: 600; white-space: nowrap; }
+  #camlabel.old { color: var(--yellow); }
+  #livedot { width: calc(var(--u) * 1.1); height: calc(var(--u) * 1.1); border-radius: 50%; background: var(--red); flex: none; }
+  #livedot.off { background: var(--faint); }
+  #toflegend { position: absolute; left: calc(var(--u) * 1.2); right: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) calc(var(--u) * 1.2);
+    border-radius: calc(var(--u) * 1); background: rgba(16,16,18,.84); font-size: calc(var(--u) * 1.55); line-height: 1.35; color: #d8d8de; }
+  #toflegend b { color: var(--text); font-weight: 650; }
+  #toflegend .near { color: hsl(0,95%,68%); font-weight: 650; } #toflegend .far { color: hsl(130,95%,68%); font-weight: 650; }
+  #toflegend.gone { display: none; }
+  #nocam { position: absolute; inset: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); align-items: center; justify-content: center; text-align: center;
+    background: #101012; color: var(--text); font-size: calc(var(--u) * 3.4); font-weight: 700; padding: 0 calc(var(--u) * 3); }
+  #nocam svg { width: calc(var(--u) * 9); height: calc(var(--u) * 9); color: var(--faint); margin-bottom: calc(var(--u) * 1); }
+  #nocam small { color: var(--dim); font-size: calc(var(--u) * 1.9); font-weight: 500; line-height: 1.3; }
+  #nocam.frozen { background: rgba(16,16,18,.72); color: var(--yellow); }
+
+  /* The right side is one grid: every row is split in the same place. */
+  #right { display: grid; grid-template-rows: calc(var(--u) * 14) 1fr 1fr calc(var(--u) * 13); gap: var(--gap); min-width: 0; min-height: 0; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); min-height: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: calc(var(--u) * 1.3) calc(var(--u) * 1.5) calc(var(--u) * 1.5); min-width: 0; min-height: 0; overflow: hidden; }
+  .pad { display: grid; grid-template-rows: auto 1fr; }
+  .title { display: flex; align-items: baseline; gap: calc(var(--u) * 1); font-size: calc(var(--u) * 1.75); font-weight: 650; color: var(--text); white-space: nowrap; overflow: hidden; margin-bottom: calc(var(--u) * 1); }
+  .title em { font-style: normal; color: var(--dim); font-weight: 500; font-size: calc(var(--u) * 1.55); overflow: hidden; text-overflow: ellipsis; }
+  .title em.why { color: var(--orange); font-weight: 600; }
+
+  /* ── status ── */
+  #status { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--gap); padding: calc(var(--u) * 1.3); }
+  #word { border-radius: var(--rk); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .8); min-width: 0; }
+  #word b { font-size: calc(var(--u) * 5); font-weight: 800; letter-spacing: .01em; line-height: 1; color: #fff; white-space: nowrap; }
+  #word span { font-size: calc(var(--u) * 1.85); font-weight: 600; color: rgba(255,255,255,.95); padding: 0 calc(var(--u) * 1); white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+  /* FALLEN is a deep red: the bright red belongs to STOP alone. */
+  #word.ok { background: #1f8a3b; } #word.go { background: #c56a00; } #word.bad { background: #8e1c15; }
+  #word.hold { background: #0b7285; } #word.off { background: #3a3a40; }
+  #facts { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; gap: calc(var(--u) * .6); min-width: 0; padding: calc(var(--u) * .2) calc(var(--u) * .3) 0 0; }
+  #last { font-size: calc(var(--u) * 2.3); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #last .n { color: var(--dim); font-weight: 500; }
+  #last .was { color: var(--dim); font-weight: 600; }
+  #lastmsg { font-size: calc(var(--u) * 1.85); color: #d8d8de; line-height: 1.28; overflow: hidden; align-self: start; }
+  #lastmsg.fail { color: #ff8a82; }
+  #lastmsg.wait { color: var(--orange); }
+  #lastmsg.alarm { background: var(--red); color: #fff; font-weight: 750; border-radius: calc(var(--u) * .8); padding: calc(var(--u) * .4) calc(var(--u) * .9); line-height: 1.22; }
+  .good { color: var(--green); } .fail { color: var(--red); } .run { color: var(--orange); }
+  #facts.alarming #meters { display: none; }   /* room for the alarm: it matters more than the meters */
+  #meters { display: flex; gap: calc(var(--u) * .9); overflow: hidden; }
+  #meters .chip { height: calc(var(--u) * 3.2); font-size: calc(var(--u) * 1.65); }
+
+  /* ── buttons: a key cap above, what it does below ── */
+  .keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: calc(var(--u) * 1); min-height: 0; }
+  button { font: inherit; color: var(--text); cursor: default; min-width: 0; min-height: 0; overflow: hidden; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .8); padding: 0 calc(var(--u) * .6);
+    border-radius: var(--rk); border: 1px solid rgba(255,255,255,.14); background: linear-gradient(#4a4a51, #414148); outline: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 2px rgba(0,0,0,.35); }
+  button kbd { font: inherit; flex: none; display: flex; align-items: center; justify-content: center; min-width: calc(var(--u) * 3.5); height: calc(var(--u) * 3.2);
+    padding: 0 calc(var(--u) * .9); border-radius: calc(var(--u) * .8); background: #f5f5f7; color: #1a1a1d; font-size: calc(var(--u) * 1.95); font-weight: 700;
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.18); }
+  button .t { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .2); min-width: 0; max-width: 100%; line-height: 1.15; }
+  /* Every tile keeps room for two lines, so the key caps of one row sit on one line. */
+  .keys > button .t { min-height: calc(var(--u) * 4.3); justify-content: flex-start; }
+  button b { font-size: calc(var(--u) * 1.95); font-weight: 650; white-space: nowrap; }
+  button small { font-size: calc(var(--u) * 1.5); font-weight: 500; color: rgba(255,255,255,.72); white-space: nowrap; }
+  #enablesub.warn { white-space: normal; text-align: center; line-height: 1.05; font-size: calc(var(--u) * 1.4); color: var(--orange); font-weight: 650; }
+  button.na #enablesub.warn { color: #5c5c64; }
+  button.walk { background: linear-gradient(#2468cc, #1b58b3); border-color: rgba(255,255,255,.16); }
+  button.head { background: linear-gradient(#8446c4, #7139ab); border-color: rgba(255,255,255,.16); }
+  /* Not available: dark, flat and hatched. A different texture, not just a darker colour.
+     It still answers a click or its key by saying why nothing was sent. */
+  button.na { background: repeating-linear-gradient(135deg, rgba(255,255,255,.055) 0 calc(var(--u) * .5), transparent calc(var(--u) * .5) calc(var(--u) * 1.1)), #161618;
+    border: 1px solid rgba(255,255,255,.06); color: #74747d; box-shadow: none; }
+  button.na kbd { background: #2a2a2e; color: #74747d; box-shadow: none; }
+  button.na small { color: #5c5c64; }
+  button.hit { background: var(--yellow); border-color: #fff; color: #111; }
+  button.hit small { color: #333; }
+  button.on { background: rgba(64,200,224,.16); border: 2px solid var(--teal); color: var(--teal); box-shadow: none; }
+  button.on kbd { background: var(--teal); color: #10262b; }
+  button.on small { color: var(--teal); font-weight: 650; }
+  /* While the cursor is in the command box, letters go into the box: the caps say so by fading. */
+  body.typing .keys > button kbd { opacity: .35; }
+  /* A readout, not a key: a labelled value in a quiet frame. */
+  .well { border-radius: var(--rk); background: rgba(255,255,255,.035); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--u) * .6); min-width: 0; overflow: hidden; }
+  .well small { font-size: calc(var(--u) * 1.35); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .well b { font-size: calc(var(--u) * 2.4); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* Skills: as many rows as there are skills, key on the left, name on the right. */
+  #skillkeys { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 3), minmax(0, 1fr)); gap: calc(var(--u) * 1); }
+  #skillkeys button { flex-direction: row; justify-content: flex-start; gap: calc(var(--u) * .8); padding: 0 calc(var(--u) * .8); }
+  #skillkeys button kbd { min-width: calc(var(--u) * 3.2); padding: 0; }
+  #skillkeys button b { font-size: calc(var(--u) * 1.7); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #skillkeys .none { display: none; }
+
+  /* ── bottom ── */
+  #typebox { display: grid; grid-template-rows: auto 1fr; }
+  #typerow { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * 1); min-height: 0; }
+  #cmd { font: inherit; font-size: calc(var(--u) * 2.1); font-weight: 500; background: #0f0f11; color: var(--text); border: 1px solid var(--line2);
+    border-radius: calc(var(--u) * 1); padding: 0 calc(var(--u) * 1.4); min-width: 0; outline: none; user-select: text; -webkit-user-select: text; cursor: text;
+    font-family: "SF Mono", ui-monospace, Menlo, monospace; text-overflow: ellipsis; }
+  #cmd::placeholder { color: var(--faint); }
+  #cmd:focus { border-color: var(--yellow); box-shadow: 0 0 0 calc(var(--u) * .4) rgba(255,214,10,.3); background: #000; }
+  #typetitle.typing { color: var(--yellow); } #typetitle.typing em { color: var(--text); }
+  #send { padding: 0 calc(var(--u) * 1.4); flex-direction: row; gap: calc(var(--u) * 1); border-radius: calc(var(--u) * 1); }
+  /* STOP: the heaviest thing on the screen. It is never drawn unavailable. */
+  #stop { flex-direction: row; justify-content: center; gap: calc(var(--u) * 2.6); border-radius: var(--r); border: 2px solid rgba(255,255,255,.45);
+    background: linear-gradient(#f0372a, #d8231a); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 calc(var(--u) * .45) rgba(255,69,58,.28); }
+  #stop .word { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .3); min-width: 0; }
+  #stop b { font-size: calc(var(--u) * 7.2); font-weight: 850; letter-spacing: .05em; color: #fff; line-height: 1; }
+  #stop small { font-size: calc(var(--u) * 1.6); font-weight: 650; color: rgba(255,255,255,.92); white-space: nowrap; }
+  #stop .caps { display: flex; flex-direction: column; gap: calc(var(--u) * .7); align-items: stretch; }
+  #stop kbd { height: calc(var(--u) * 3.6); font-size: calc(var(--u) * 1.9); min-width: calc(var(--u) * 10); }
+  #stop kbd.typed { background: rgba(255,255,255,.25); color: rgba(255,255,255,.7); text-decoration: line-through; box-shadow: none; }
+  #stop.hit { background: #fff; } #stop.hit b, #stop.hit small { color: var(--red); }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div id="brand"><img src="/icon.png" alt="">Duck Bridge</div>
+    <div class="chip">Target <b id="backend">…</b></div>
+    <div class="chip warn gone" id="warnchip"><span id="warn"></span></div>
+    <div class="grow"></div>
+    <div class="chip gone" id="brainchip"><span class="dot"></span><b id="brain"></b></div>
+    <div class="chip" id="mcpchip">MCP <b id="mcp">?</b></div>
+    <div class="chip" id="hotchip">Global stop <b id="hotkey">?</b></div>
+    <div class="chip">Link <b id="link">?</b></div>
+    <div class="chip"><div id="battbar"><div id="battfill"></div></div>Battery <b id="batt">?</b></div>
+    <a class="chip" id="gear" href="/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+  </div>
+
+  <div id="main">
+    <div id="cam">
+      <canvas id="view" width="360" height="640"></canvas>
+      <div id="toflegend" class="gone"></div>
+      <div id="nocam">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h8A2.5 2.5 0 0 1 16 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 15.5z"/><path d="M16 10.5l5-3v9l-5-3"/><path d="M3 3l18 18"/></svg>
+        <span id="nocamword">No camera yet</span><small id="nocamsub">waiting for the first picture</small></div>
+      <div id="camlabel"><span id="livedot" class="off"></span><span id="camtext">Camera</span></div>
+    </div>
+
+    <div id="right">
+      <div id="status" class="card">
+        <div id="word" class="off"><b id="state">…</b><span id="sub">connecting</span></div>
+        <div id="facts">
+          <div id="last">Last: nothing yet</div>
+          <div id="lastmsg">One key or one click is one action. Wait for IDLE before the next.</div>
+          <div id="meters">
+            <div class="chip">Policy <b id="policy">?</b></div>
+            <div class="chip">Mouth <b id="mouth">?</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="card pad"><div class="title">Walk <em id="walkwhy">one press, one short move</em></div>
+          <div class="keys">
+            <div class="well"><small>forward speed</small><b id="w-speed">…</b></div>
+            <button class="walk" data-key="w" data-cmd="fwd" data-needs="walk"><kbd>W</kbd><span class="t"><b>Forward</b><small id="d-fwd"></small></span></button>
+            <div class="well"><small>each move lasts</small><b id="w-time">…</b></div>
+            <button class="walk" data-key="a" data-cmd="left" data-needs="walk"><kbd>A</kbd><span class="t"><b>Turn Left</b><small id="d-left"></small></span></button>
+            <button class="walk" data-key="s" data-cmd="back" data-needs="walk"><kbd>S</kbd><span class="t"><b>Back</b><small id="d-back"></small></span></button>
+            <button class="walk" data-key="d" data-cmd="right" data-needs="walk"><kbd>D</kbd><span class="t"><b>Turn Right</b><small id="d-right"></small></span></button>
+          </div>
+        </div>
+        <div class="card pad"><div class="title">Head <em>the camera moves with it</em></div>
+          <div class="keys">
+            <button class="head" data-key="u" data-cmd="center"><kbd>U</kbd><span class="t"><b>Center</b><small>look straight</small></span></button>
+            <button class="head" data-key="i" data-cmd="up"><kbd>I</kbd><span class="t"><b>Look Up</b><small class="d-look"></small></span></button>
+            <div class="well"><small id="headlabel">head is</small><b id="head">?</b></div>
+            <button class="head" data-key="j" data-cmd="lookleft"><kbd>J</kbd><span class="t"><b>Look Left</b><small class="d-look"></small></span></button>
+            <button class="head" data-key="k" data-cmd="down"><kbd>K</kbd><span class="t"><b>Look Down</b><small class="d-look"></small></span></button>
+            <button class="head" data-key="l" data-cmd="lookright"><kbd>L</kbd><span class="t"><b>Look Right</b><small class="d-look"></small></span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="card pad"><div class="title">Body <em>mouth, posture and sensors</em></div>
+          <div class="keys" id="bodykeys">
+            <button data-key="o" data-cmd="mouth open"><kbd>O</kbd><span class="t"><b>Open Mouth</b></span></button>
+            <button data-key="p" data-cmd="mouth close"><kbd>P</kbd><span class="t"><b>Close Mouth</b></span></button>
+            <button data-key="g" data-cmd="pick" data-needs="skill"><kbd>G</kbd><span class="t"><b>Pick Up</b><small>from the ground</small></span></button>
+            <button data-key="t" data-cmd="sit" data-needs="policy"><kbd>T</kbd><span class="t"><b id="sitlabel">Sit Down</b><small id="sitsub">stand ↔ sit</small></span></button>
+            <button data-key="e" data-cmd="enable" data-needs="enable"><kbd>E</kbd><span class="t"><b>Enable</b><small id="enablesub">start the policy</small></span></button>
+            <button data-key="v" id="tofbtn"><kbd>V</kbd><span class="t"><b>Depth Grid</b><small id="toflabel">off</small></span></button>
+          </div>
+        </div>
+        <div class="card pad"><div class="title">Skills <em id="skillwhy">a skill runs to its end; STOP acts after it</em></div>
+          <div class="keys" id="skillkeys"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div id="typebox" class="card"><div class="title" id="typetitle"></div>
+          <div id="typerow">
+            <input id="cmd" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="fwd 0.3 1">
+            <button id="send"><kbd>ENTER</kbd><span class="t"><b>Send</b></span></button>
+          </div>
+        </div>
+        <button id="stop"><span class="word"><b>STOP</b><small id="stophint">stands still at once</small></span><span class="caps"><kbd id="spacecap">SPACE</kbd><kbd>ESC</kbd></span></button>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SKILL_SLOTS = 18, FETCH_MS = 1500, OLD_PICTURE_S = 2, NOTE_MS = 6000, STOP_TRIES = 3, STOP_MS = 600;
+const WORDS = {
+  IDLE: ["ok", "ready for a command"], MOVING: ["go", "walking · wait"], BUSY: ["go", "busy · wait"],
+  SITTING: ["hold", "sitting · press T to stand up"], HELD: ["hold", "picked up · put it down first"], DISABLED: ["hold", "policy is off · press E"],
+  FALLEN: ["bad", "fallen · a person must help"], OFFLINE: ["off", "no link to the robot"],
+};
+// What each state leaves possible. Anything else is drawn unavailable and only says why.
+// HELD here is "picked up" only: whether walking is still allowed then is the bridge's call (walk_blocked).
+const WALK_OK = ["IDLE", "HELD"], POLICY_OK = ["IDLE", "SITTING"], ENABLE_OK = ["DISABLED", "FALLEN"], ANY_OK = ["IDLE", "SITTING", "HELD", "DISABLED"];
+let state = null, reachable = false, holdUntil = 0, stopPending = false, seenN = -1, seenUnder = "", tofOn = false, lastFrameAt = 0, haveFrame = false, skillSig = "", sentN = 0;
+// note: what the last press came to, when the robot's state does not show it. It goes away after
+// NOTE_MS, when a newer result arrives, or when the status changes. stopAlarm: a STOP that never arrived.
+let note = null, stopAlarm = null, stopSeq = 0, shownWas = "", shownAt = 0;
+
+// ── the skill grid: 18 fixed places; only as many rows as there are skills are shown ──
+const skillButtons = [];
+for (let i = 0; i < SKILL_SLOTS; i++) {
+  const b = document.createElement("button");
+  b.className = "none"; b.disabled = true; b.dataset.needs = "skill";
+  b.innerHTML = "<kbd></kbd><b></b>";
+  b.addEventListener("click", () => { press(b); b.blur(); });
+  $("skillkeys").appendChild(b); skillButtons.push(b);
+}
+function title(name) { return name.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
+function layoutSkills(skills) {
+  const sig = JSON.stringify(skills.map((s) => [s.name, s.key]));
+  if (sig === skillSig) return;
+  skillSig = sig;
+  // The row count changes only when the robot's skill list does, never while it is being driven.
+  const rows = Math.min(SKILL_SLOTS / 3, Math.max(3, Math.ceil(skills.length / 3)));
+  $("skillkeys").style.setProperty("--rows", rows);
+  skillButtons.forEach((b, i) => {
+    const s = skills[i];
+    if (!s) { b.className = "none"; b.disabled = true; b.dataset.key = ""; b.dataset.cmd = ""; return; }
+    b.className = ""; b.disabled = false; b.dataset.key = s.key; b.dataset.cmd = "do " + s.name;
+    b.children[0].textContent = s.key.toUpperCase(); b.children[1].textContent = title(s.name);
+  });
+}
+
+// ── sending ──────────────────────────────────────────────────────────────────
+async function ask(path, options, ms) {
+  const stopper = new AbortController(), timer = setTimeout(() => stopper.abort(), ms || FETCH_MS);
+  try { return await fetch(path, Object.assign({ signal: stopper.signal }, options || {})); }
+  finally { clearTimeout(timer); }
+}
+async function post(path, body, ms) {
+  try {
+    const r = await ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }, ms);
+    return r.ok ? await r.json() : { accepted: false, message: "refused by the bridge (" + r.status + ")" };
+  } catch (e) {
+    // A request that timed out may still have reached the bridge: it is not "not sent".
+    if (e && e.name === "AbortError") return { accepted: false, timeout: true, message: "no answer in time" };
+    return { accepted: false, message: "the bridge is not answering" };
+  }
+}
+const live = () => reachable && state;
+function running() { return live() ? state.panel.busy || (state.moving && state.moving.action) || (state.skill && "do " + state.skill) || "" : ""; }
+function busy() {
+  if (!live()) return true;
+  return Date.now() < holdUntil || !!state.panel.busy || state.status === "MOVING" || state.status === "BUSY";
+}
+// Something may be driving: then SPACE is STOP even inside the command box.
+function driving() {
+  const brains = (live() && state.panel.brains) || {};
+  return busy() || !!brains.muse || !!brains.voice;
+}
+function lastN() { return live() && state.panel.last ? state.panel.last.n : 0; }
+function setNote(text, kind) {
+  render();   // settle the status first: a note belongs to the status it was made under
+  note = { text, kind: kind || "fail", at: Date.now(), n: lastN() };
+  render();
+}
+function flash(b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 180); }
+async function stop() {
+  flash($("stop")); holdUntil = 0; note = null;
+  const mine = ++stopSeq, sentAt = lastN();
+  stopPending = true; render();
+  for (let i = 0; i < STOP_TRIES; i++) {
+    const answer = await post("/api/stop", null, STOP_MS);   // a short wait: a STOP that hangs must show quickly
+    if (mine !== stopSeq) return;   // a newer STOP press is in charge now
+    if (answer.accepted) { stopPending = false; stopAlarm = null; render(); return; }
+    if (i < STOP_TRIES - 1) setNote("STOP got no answer (" + answer.message + "). Sending it again…", "fail");
+  }
+  stopPending = false; stopAlarm = { at: Date.now(), n: sentAt }; note = null; render();
+}
+async function send(text) {
+  if (busy()) return;
+  holdUntil = Infinity;   // unavailable at once, and until this press has its answer
+  note = null; render();
+  const answer = await post("/api/cmd", { text });
+  holdUntil = answer.accepted ? Date.now() + 500 : 0;   // a short grace until the bridge itself reports busy
+  if (!answer.accepted) {
+    if (answer.timeout) setNote("No answer: " + text + " may still run. Watch the state.", "wait");
+    else setNote("Not sent: " + text + " · " + answer.message, "fail");
+  } else sentN = answer.n || 0;
+}
+// Why a button is unavailable now, in words. "" when it is available.
+function why(b) {
+  if (b.classList.contains("none")) return "no skill here";
+  if (!live()) return "the bridge is not answering.";
+  const status = state.status, needs = b.dataset.needs;
+  if (busy()) return "busy with " + (running() || "the last press") + ". Wait for IDLE.";
+  if (b.id === "send") return status === "FALLEN" || status === "OFFLINE" ? "nothing can be sent while " + status + "." : "";
+  if (status === "SITTING" && (needs === "walk" || needs === "skill")) return "the robot is sitting. Stand up first (T).";
+  if (needs === "walk" && state.panel.walk_blocked) return state.panel.walk_blocked + ".";
+  if (needs === "skill" && state.panel.skill_blocked) return state.panel.skill_blocked + ".";
+  if (needs === "enable" && !ENABLE_OK.includes(status)) return status === "OFFLINE" ? "no link to the robot." : "the policy is already running.";
+  if (allowed(b, status)) return "";
+  return "that is not possible while " + status + ".";
+}
+function press(b) {
+  if (b.id === "stop") return stop();
+  if (b.id === "tofbtn") { tofOn = !tofOn; flash(b); render(); drawOverlay(); return; }
+  if (b.id !== "send" && !b.dataset.cmd) return;
+  const reason = why(b);
+  if (reason) {
+    // Said out loud, so a press that did nothing is not mistaken for one that worked.
+    setNote("Not sent: " + (b.id === "send" ? ($("cmd").value.trim() || "ENTER") : b.dataset.cmd) + " · " + reason, "fail");
+    return;
+  }
+  if (b.id === "send") return submit();
+  flash(b); send(b.dataset.cmd);
+}
+function submit() {
+  const box = $("cmd"), text = box.value.trim();
+  box.blur();
+  if (!text) return;
+  if (/^(stop|s|x|halt)$/i.test(text)) { box.value = ""; return stop(); }
+  if (!live()) { setNote("Not sent: " + text + " · the bridge is not answering.", "fail"); return; }
+  if (busy()) { setNote("Not sent: " + text + " · busy with " + (running() || "the last press") + ". Wait for IDLE, then press ENTER twice.", "fail"); return; }
+  box.value = ""; send(text);
+}
+document.querySelectorAll("button").forEach((b) => { if (!skillButtons.includes(b)) b.addEventListener("click", () => { press(b); b.blur(); }); });
+
+// ── keys: one press, no holding ──────────────────────────────────────────────
+window.addEventListener("keydown", (e) => {
+  const box = $("cmd"), typing = document.activeElement === box;
+  // STOP comes first, before anything can swallow the key. ESC always. SPACE always too, except
+  // as the space inside a command that is being typed while nothing at all is driving.
+  if (e.key === "Escape") { e.preventDefault(); box.value = ""; if (typing) box.blur(); return stop(); }
+  if (e.key === " " && !(typing && box.value !== "" && !driving())) { e.preventDefault(); if (typing) { box.value = ""; box.blur(); } if (!e.repeat) stop(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (typing) { if (e.key === "Enter") { e.preventDefault(); submit(); } return; }
+  if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) box.focus(); return; }
+  const key = e.key.toLowerCase();
+  const b = [...document.querySelectorAll("button")].find((x) => x.dataset.key === key && !x.classList.contains("none"));
+  if (!b) return;
+  e.preventDefault();
+  if (!e.repeat) press(b);
+});
+["focus", "blur", "input"].forEach((ev) => $("cmd").addEventListener(ev, render));
+
+// ── showing ──────────────────────────────────────────────────────────────────
+function allowed(b, status) {
+  const needs = b.dataset.needs;
+  if (needs === "walk") return WALK_OK.includes(status) && !state.panel.walk_blocked;
+  if (needs === "skill") return WALK_OK.includes(status) && !state.panel.skill_blocked;
+  if (needs === "policy") return POLICY_OK.includes(status);
+  if (needs === "enable") return ENABLE_OK.includes(status);
+  return ANY_OK.includes(status);
+}
+function setMsg(text, cls) { $("lastmsg").textContent = text; $("lastmsg").className = cls || ""; }
+function hotkeyText() { return live() && state.panel.hotkey_on && state.panel.hotkey ? pretty(state.panel.hotkey) : ""; }
+function render() {
+  // The press that made the buttons unavailable has been answered for: no reason to keep them so.
+  if (sentN && live() && state.panel.last && state.panel.last.n >= sentN && !state.panel.busy) { sentN = 0; holdUntil = 0; }
+  const box = $("cmd"), typing = document.activeElement === box, off = busy(), word = $("word"), now = Date.now();
+  const status = live() ? state.status : "NONE";
+  // The word on screen. The page can be busy (a look, a mouth move, a press just made) while the robot reports IDLE.
+  const shown = !live() ? "NO BRIDGE" : status === "IDLE" && off ? "BUSY" : status;
+  if (shown !== shownWas) { shownWas = shown; shownAt = now; }
+  // A note goes when it is old, when the status it was made under has changed, or when a newer result is in.
+  if (note && (now - note.at > NOTE_MS || note.at < shownAt || (live() && lastN() > note.n))) note = null;
+  // The alarm goes once a STOP shows up as a result after all, or a while after the robot is plainly still.
+  const lastNow = live() && state.panel.last;
+  if (stopAlarm && lastNow && lastNow.n > stopAlarm.n && /stop/i.test(lastNow.text)) stopAlarm = null;
+  if (stopAlarm && live() && !off && status !== "MOVING" && now - stopAlarm.at > 10000) stopAlarm = null;
+  const alarm = stopAlarm && "STOP NOT DELIVERED. Use the global stop key" + (hotkeyText() ? " " + hotkeyText() : "") + " or switch the robot off.";
+
+  document.body.classList.toggle("typing", typing);
+  $("facts").classList.toggle("alarming", !!alarm);
+  const spaceTypes = typing && box.value !== "" && !driving();
+  $("spacecap").className = spaceTypes ? "typed" : "";
+  $("typetitle").className = "title" + (typing ? " typing" : "");
+  $("typetitle").innerHTML = typing
+    ? "Typing <em>" + (box.value !== "" ? (driving() ? "keys go into the box · SPACE or ESC stops the robot" : "keys go into the box · ESC stops the robot") : "letters go into the box · ENTER sends · ESC stops") + "</em>"
+    : "Type a command <em>ENTER to start · like: left 0.8 0.5</em>";
+  const reach = live() && status !== "OFFLINE";
+  $("stophint").textContent = stopPending ? "sending STOP…" : alarm ? "not delivered · press again" : !live() ? "the bridge is not answering" : status === "OFFLINE" ? "cannot reach the robot"
+    : state.skill ? "a running skill finishes first" : "stands still at once";
+
+  if (!live()) {
+    $("state").textContent = "NO BRIDGE"; $("sub").textContent = "Duck Bridge is not answering"; word.className = "off";
+    $("backend").textContent = "—"; $("link").textContent = "?"; $("batt").textContent = "?"; $("battfill").style.width = "0";
+    $("last").textContent = "Last: unknown";
+    $("policy").textContent = $("mouth").textContent = $("head").textContent = "?"; $("headlabel").textContent = "head is";
+    $("enablesub").textContent = "needs the bridge"; $("enablesub").className = "";
+    if (alarm) setMsg(alarm, "alarm");
+    else if (note) setMsg(note.text, note.kind);
+    else setMsg("Waiting for the bridge to answer. Nothing can be sent.");
+    $("warnchip").classList.add("gone"); $("brainchip").className = "chip gone";
+    $("mcp").textContent = "?"; $("mcpchip").className = "chip unknown";
+    $("hotkey").textContent = "?"; $("hotkey").className = ""; $("hotchip").className = "chip unknown";
+  } else {
+    const run = state.panel.busy;
+    let [cls, sub] = WORDS[status] || ["hold", ""];
+    if (shown === "BUSY") cls = "go";
+    // One way to say "please wait": what is happening, then "wait".
+    if (state.moving) sub = state.moving.action + " · " + state.moving.remaining_s.toFixed(1) + " s left · wait";
+    else if (state.skill) sub = "skill " + title(state.skill) + " · wait";
+    else if (status === "IDLE" && off) sub = (run || "one moment") + " · wait";
+    else if (status === "HELD") sub = state.panel.walk_blocked ? "picked up · put it down first" : "picked up · walking still allowed";
+    $("state").textContent = shown; word.className = cls; $("sub").textContent = sub;
+    const last = state.panel.last;
+    if (last && last.n !== seenN) { seenN = last.n; seenUnder = status; }   // the status each result first showed up under
+    const fault = (status === "OFFLINE" || status === "FALLEN") && seenUnder !== status;
+    if (alarm) { $("state").textContent = "STOP FAILED"; word.className = "bad"; $("sub").textContent = "the stop did not reach the bridge"; }
+    else if (status === "IDLE" && !off && state.panel.walk_blocked) $("sub").textContent = "head and mouth only · walking is blocked";
+    if (run) $("last").innerHTML = 'Now: ' + esc(run) + ' <span class="run">running</span>';
+    else if (last) $("last").innerHTML = 'Last <span class="n">#' + last.n + "</span> " + esc(last.text) + " → " +
+      (fault ? '<span class="was">' + (last.ok ? "ok" : "failed") + " (before " + status + ")</span>" : last.ok ? '<span class="good">OK</span>' : '<span class="fail">FAILED</span>');
+    else $("last").textContent = "Last: nothing yet";
+    if (alarm) setMsg(alarm, "alarm");
+    else if (note) setMsg(note.text, note.kind);
+    else if (run || state.moving || state.skill) setMsg(state.skill || /^do /.test(run || "")
+      ? "Wait for IDLE. STOP cannot cut a skill short."
+      : "Wait for IDLE. STOP halts it at once.");
+    // When the robot cannot act at all, say that, not the result of some earlier command.
+    else if (status === "FALLEN") setMsg("The robot has fallen. A person must set it upright. Only then press E.", "fail");
+    else if (status === "OFFLINE") setMsg("No link to the robot. Is it switched on and on this network? Nothing can be sent.", "fail");
+    else if (last) setMsg(last.message, last.ok ? "" : "fail");
+    else setMsg("One key or one click is one action. Wait for IDLE before the next.");
+    $("backend").textContent = state.panel.target || state.backend;
+    // Without a link, what the robot last said is old news: shown as unknown, not as fact.
+    const pct = reach ? state.battery_pct : null;
+    $("batt").textContent = pct == null ? "?" : Math.round(pct) + "%";
+    $("battfill").style.width = (pct == null ? 0 : Math.max(4, Math.min(100, pct))) + "%";
+    $("battfill").style.background = pct != null && pct < 15 ? "var(--red)" : pct != null && pct < 30 ? "var(--orange)" : "var(--green)";
+    $("link").textContent = status === "OFFLINE" ? "down" : state.link_rtt_ms == null ? "?" : state.link_rtt_ms.toFixed(0) + " ms";
+    $("policy").textContent = reach ? state.policy || "?" : "?";
+    const yaw = Math.round(state.head.yaw_deg), pitch = Math.round(state.head.pitch_deg);
+    $("head").textContent = !reach ? "?" : [yaw ? (yaw > 0 ? "left " : "right ") + Math.abs(yaw) + "°" : "", pitch ? (pitch > 0 ? "up " : "down ") + Math.abs(pitch) + "°" : ""].filter(Boolean).join(" · ") || "centered";
+    $("headlabel").textContent = reach && /^(center|up|down|look)/.test(run || "") ? "head turning to" : "head is";
+    $("mouth").textContent = !reach ? "?" : state.mouth > 0 ? "open" : "closed";
+    const warns = (state.warnings || []).map((w) => w === "battery critical" ? "battery critical · charge it now" : w);
+    if (state.panel.notice) warns.unshift(state.panel.notice);
+    $("warnchip").title = state.panel.notice_detail || "";
+    $("warn").textContent = "⚠ " + warns.join(" · "); $("warnchip").classList.toggle("gone", !warns.length);
+    const hot = hotkeyText();
+    $("hotkey").textContent = hot || "off"; $("hotkey").className = hot ? "cap" : "";
+    $("hotchip").className = "chip" + (hot ? "" : " warn");
+    const brains = state.panel.brains || {};
+    const driver = brains.voice ? "Muse voice is driving" : brains.muse ? "Muse is driving" : "";
+    $("brain").textContent = driver; $("brainchip").className = "chip live" + (driver ? "" : " gone");
+    const mcp = brains.mcp;
+    $("mcp").textContent = !mcp ? "off" : mcp.hold_s > 0 ? "paused " + Math.ceil(mcp.hold_s) + " s" : mcp.public ? "on · public" : "on";
+    $("mcpchip").className = "chip" + (!mcp ? "" : mcp.hold_s > 0 ? " warn" : mcp.public ? " alert" : " live");
+    const d = state.panel.defaults || {};   // already capped by the bridge: what a press really does
+    $("d-fwd").textContent = $("w-speed").textContent = d.forward_vx + " m/s"; $("w-time").textContent = d.duration_s + " s";
+    $("d-back").textContent = d.back_vx + " m/s";
+    $("d-left").textContent = $("d-right").textContent = d.turn_wz + " rad/s";
+    document.querySelectorAll(".d-look").forEach((x) => { x.textContent = d.look_step_deg + "° per press"; });
+    box.placeholder = "fwd " + d.forward_vx + " " + d.duration_s;
+    $("sitlabel").textContent = status === "SITTING" ? "Stand Up" : "Sit Down";
+    $("sitsub").textContent = status === "SITTING" ? "then walk and skills" : "stand ↔ sit";
+    $("enablesub").className = status === "FALLEN" ? "warn" : "";
+    $("enablesub").textContent = status === "FALLEN" ? "only after a person has lifted it" : status === "DISABLED" ? "start the policy" : status === "OFFLINE" ? "needs the link" : "policy is running";
+    layoutSkills(state.panel.skills || []);
+  }
+  // Card titles say why their keys are unavailable, so nobody has to press to find out.
+  const sitting = status === "SITTING" && !off;
+  let walkBlock = live() && !off && state.panel.walk_blocked;
+  if (walkBlock && walkBlock.length > 48) walkBlock = walkBlock.split(";")[0];   // the whole reason comes with a press
+  $("walkwhy").textContent = sitting ? "stand up first (T) to walk" : walkBlock ? walkBlock : "one press, one short move";
+  $("walkwhy").className = sitting || walkBlock ? "why" : "";
+  let skillBlock = live() && !off && state.panel.skill_blocked;
+  if (skillBlock && skillBlock.length > 48) skillBlock = skillBlock.split(";")[0];
+  $("skillwhy").textContent = sitting ? "stand up first (T) to use skills" : skillBlock ? skillBlock : "a skill runs to its end; STOP acts after it";
+  $("skillwhy").className = sitting || skillBlock ? "why" : "";
+  document.querySelectorAll("button").forEach((b) => {
+    if (b.id === "stop" || b.id === "tofbtn" || b.classList.contains("none")) return;
+    // Not the disabled attribute: an unavailable button must still answer a click with its reason.
+    const na = !!why(b);
+    b.classList.toggle("na", na); b.setAttribute("aria-disabled", na ? "true" : "false");
+  });
+  $("tofbtn").classList.toggle("on", tofOn); $("toflabel").textContent = tofOn ? "on · cm" : "off";
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function pretty(combo) { return combo.replace(/[<>]/g, "").split("+").map((k) => ({ ctrl: "⌃", alt: "⌥", cmd: "⌘", shift: "⇧", space: "Space" }[k] || k.toUpperCase())).join(""); }
+
+async function poll() {
+  try {
+    const r = await ask("/api/state");
+    state = await r.json(); reachable = true;
+  } catch (e) { reachable = false; }   // no answer in time counts as no bridge
+  render(); drawOverlay();
+  setTimeout(poll, 150);
+}
+
+// ── the camera ───────────────────────────────────────────────────────────────
+const canvas = $("view"), ctx = canvas.getContext("2d");
+let picture = null;
+function nextFrame() {
+  const img = new Image();
+  let over = false;
+  const done = (ok, wait) => {
+    if (over) return; over = true; clearTimeout(timer);
+    if (ok) {
+      picture = img; haveFrame = true; lastFrameAt = Date.now();
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) { canvas.width = img.naturalWidth; canvas.height = img.naturalHeight; }
+    }
+    drawOverlay(); setTimeout(nextFrame, wait);
+  };
+  const timer = setTimeout(() => { img.src = ""; done(false, 300); }, 4000);
+  img.onload = () => done(true, 200);
+  img.onerror = () => done(false, 1000);   // one miss is not "no camera": the age of the last picture decides
+  img.src = "/frame.jpg?t=" + Date.now();
+}
+function pictureAge() {
+  // Old if this page has not received one lately, or if the bridge says the one it serves is old.
+  const local = (Date.now() - lastFrameAt) / 1000, f = state && state.panel.frame;
+  return Math.max(local, f && f.age_s != null ? f.age_s : 0);
+}
+function drawOverlay() {
+  // Without a link the picture can not be the robot's view now, whatever its age.
+  const age = pictureAge(), linkDown = live() && state.status === "OFFLINE";
+  const stale = !haveFrame || !reachable || linkDown || age > OLD_PICTURE_S;
+  $("nocam").style.display = stale ? "flex" : "none";
+  $("nocam").className = haveFrame && reachable ? "frozen" : "";
+  $("nocamword").textContent = !reachable ? "No bridge" : !haveFrame ? "No camera" : linkDown ? "Old picture" : "Camera frozen";
+  $("nocamsub").textContent = !reachable ? "Duck Bridge is not answering" : !haveFrame ? "this link carries no picture"
+    : linkDown ? "the last frame before the link was lost · do not walk by it" : "this picture is " + Math.round(age) + " s old · do not walk by it";
+  $("livedot").className = stale ? "off" : "";
+  const oldShown = stale && haveFrame && reachable;
+  $("camlabel").className = oldShown ? "old" : "";
+  $("camtext").textContent = !stale ? "Live · the robot's view" + (tofOn ? " · depth in cm" : "") : oldShown ? "Stale · last frame, not live" : "Camera · no live picture";
+  if (!picture) { ctx.fillStyle = "#101012"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  else ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const tof = live() && state.panel.tof, legend = $("toflegend");
+  legend.classList.toggle("gone", !tofOn);
+  if (!tofOn) return;
+  // The depth sensor sees a square patch straight ahead. Its exact place in the picture is not
+  // known to the bridge, so the grid sits in the middle: a guide to distance, not to position.
+  const side = canvas.width, top = (canvas.height - side) / 2;
+  if (!tof || !tof.distance_mm) {
+    legend.innerHTML = "<b>Depth grid</b> · no depth data from this robot";
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(0, top, side, side);
+    ctx.fillStyle = "#ffd60a"; ctx.font = "700 " + side / 13 + "px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("No depth data", side / 2, top + side / 2); return;
+  }
+  const old = tof.age_s != null && tof.age_s > 1 ? " · <b>" + Math.round(tof.age_s) + " s old</b>" : "";
+  legend.innerHTML = "<b>Depth in cm</b>, straight ahead" + old + "<br><span class=near>red near</span> · <span class=far>green far</span> · ∞ nothing in range · blank: no reading";
+  // Rows come top first and columns left first, as the picture is drawn (see NOTES.md, ToF).
+  const rows = tof.rows || 8, cols = tof.cols || 8, cell = side / cols;
+  ctx.font = "700 " + cell * 0.34 + "px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = r * cols + c, mm = tof.distance_mm[i], st = tof.status ? tof.status[i] : 5;
+    const valid = (st === 5 || st === 9) && mm > 0, x = c * cell, y = top + r * cell;
+    if (valid) {
+      // A light tint, so the picture shows through; the number itself carries the colour.
+      const near = Math.max(0, Math.min(1, 1 - mm / 1500)), hue = Math.round(130 * (1 - near));
+      ctx.fillStyle = "hsla(" + hue + ",85%,50%,.2)"; ctx.fillRect(x, y, cell, cell);
+      ctx.fillStyle = "rgba(0,0,0,.85)"; ctx.fillText(Math.round(mm / 10), x + cell / 2 + 1.5, y + cell / 2 + 1.5);
+      ctx.fillStyle = "hsl(" + hue + ",95%,68%)"; ctx.fillText(Math.round(mm / 10), x + cell / 2, y + cell / 2);
+    } else if (st === 255) {
+      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fillText("∞", x + cell / 2, y + cell / 2);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 1; ctx.strokeRect(x, y, cell, cell);
+  }
+}
+
+poll(); nextFrame();
+setInterval(drawOverlay, 500);   // a picture that stops arriving must be called old even if nothing else happens
+</script>
+</body>
+</html>
